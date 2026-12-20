@@ -1,41 +1,82 @@
 ENT.Type = "CBaseAnimating"
 ENT.Spawnable = false
 
------------------------------------------------------------
-
-ENT.Pill_Mdl = "models/player.mdl"
-ENT.Pill_Weapon = nil
-
-ENT.Pill_Health = 100
-ENT.Pill_Speed = 320
-ENT.Pill_Ammo = 0
-
-ENT.Pill_Ani_Idle = ACT_IDLE
-ENT.Pill_Ani_Walk = ACT_WALK
-ENT.Pill_Ani_Run = ACT_RUN
-ENT.Pill_Ani_Crouch = ACT_CROUCH
-ENT.Pill_Ani_Jump = ACT_JUMP
-
-ENT.Pill_Snd_FootstepLeft = "NPC_Citizen.FootstepLeft"
-ENT.Pill_Snd_FootstepRight = "NPC_Citizen.FootstepRight"
-ENT.Pill_Snd_RunFootstepLeft = "NPC_Citizen.RunFootstepLeft"
-ENT.Pill_Snd_RunFootstepRight = "NPC_Citizen.RunFootstepRight"
-ENT.Pill_Snd_Pain = "npc_citizen.die"
-ENT.Pill_Snd_Die = "npc_citizen.die"
-
-
-function ENT:Pill_Initialize() end
-
-function ENT:Pill_Think() end
-
-function ENT:Pill_PrimaryAttack() end
-
-function ENT:Pill_SecondaryAttack() end
-
-function ENT:Pill_Reload() end
+local PILL = ENT
 
 -----------------------------------------------------------
 
-function ENT:Pill_SetNextPrimaryFire( time ) self.NextPrimaryFire = gpGlobals.curtime() + time end
+PILL.Class = CLASS_PLAYER
+PILL.Model = nil
 
-function ENT:Pill_SetNextSecondaryFire( time ) self.NextSecondaryFire = gpGlobals.curtime() + time end
+PILL.Weapon = nil
+PILL.ClipWeapon = 0
+PILL.AutomaticWeapon = false
+PILL.ModelWeapon = nil
+
+PILL.Health = 0
+PILL.Armor = 0
+PILL.Speed = 0
+
+PILL.AnimationType = activity
+PILL.IdleAnimation = nil
+PILL.WalkAnimation = nil
+PILL.RunAnimation = nil
+PILL.CrouchAnimation = nil
+PILL.JumpAnimation = nil
+
+PILL.FootstepLeftSound = nil
+PILL.FootstepRightSound = nil
+PILL.RunFootstepLeftSound = nil
+PILL.RunFootstepRightSound = nil
+PILL.PainSound = nil
+PILL.DieSound = nil
+
+
+function PILL:InitializePill() end
+
+function PILL:ThinkPill() end
+
+function PILL:PrimaryAttack() end
+
+function PILL:SecondaryAttack() end
+
+function PILL:Reload() end
+
+-----------------------------------------------------------
+
+function PILL:SetNextPrimaryFire( time ) self.NextPrimaryFire = gpGlobals.curtime() + time end
+
+function PILL:SetNextSecondaryFire( time ) self.NextSecondaryFire = gpGlobals.curtime() + time end
+
+function PILL:StartAnimation( animation ) 
+	if self.AnimationType == activity then
+		self:SetSequence( self:SelectWeightedSequence( animation ) )
+	elseif self.AnimationType == sequence then
+		self:SetSequence( self:LookupSequence( animation ) )
+	end
+	self:UseClientSideAnimation()
+end
+
+function PILL:AttackMelee( distance, scale, damage, type )
+	local tr = trace_t()
+	util.TraceHull( self:GetPos() + self:GetUp() * 32, self:GetPos() + self:GetUp() * distance + self:GetForward() * 64, -Vector( scale, scale, scale ), Vector( scale, scale, scale ), MASK_SHOT, self.Player, 0, tr )
+	if tr.DidHit( tr ) then
+		local ent = tr.Entity
+		ent:TakeDamage( CTakeDamageInfo( self, self, damage, type, 1 ) )
+	end
+end
+
+function PILL:FireBullets( damage, tracer )
+	local tr = trace_t()
+	util.TraceLine( self.Player:EyePos(), self.Player:EyePos() + self.Player:GetForward() * 16384, MASK_SHOT, self.Player, 0, tr )
+	if tr.DidHit( tr ) then 
+		local ent, effect = tr.Entity, EffectData()
+		ent:TakeDamage( CTakeDamageInfo( self, self, damage, 2, 1 ) )
+		effect:SetStart( self.Equipment:GetPos() )
+		effect:SetOrigin( tr.endpos )
+		effect:SetEntity( self )
+		effect:SetScale( 2048 )
+		util.Effect( tracer, effect )
+	end
+	self.ClipWeapon = self.ClipWeapon - 1
+end
